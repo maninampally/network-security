@@ -5,4 +5,5 @@ requests
 flask
 pymongo
 certifi
+scikit-learn
 #-e .
