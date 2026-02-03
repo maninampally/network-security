@@ -6,4 +6,5 @@ flask
 pymongo
 certifi
 scikit-learn
+pymango[srv]
 #-e .

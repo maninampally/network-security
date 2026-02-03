@@ -11,6 +11,9 @@ PIPELINE_NAME: str = "network_security_pipeline"
 ARTIFACT_DIR: str = "artifact"
 FILE_NAME: str = "phishingData.csv"
 
+# Schema path used by DataValidation
+SCHEMA_FILE_PATH: str = os.path.join("data_schema", "schema.yaml")
+
 TRAIN_FILE_NAME: str = "train.csv"
 TEST_FILE_NAME: str = "test.csv"
 
@@ -42,6 +45,8 @@ Data Transformation related constant start with DATA_TRANSFORMATION_VAR_NAME
 DATA_TRANSFORMATION_DIR_NAME: str = "data_transformation"
 DATA_TRANSFORMATION_TRANSFORMED_DATA_DIR: str = "transformed_data"
 DATA_TRANSFORMATION_TRANSFORMED_OBJECT_DIR: str = "transformed_object"
+
+PREPROCESSING_OBJECT_FILE_NAME: str = "preprocessor.pkl"
 
 # knn imputer to handle missing values
 DATA_TRANSFORMATION_IMPUTER_PARAMS: dict = {
