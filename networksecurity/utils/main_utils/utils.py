@@ -42,3 +42,13 @@ def save_object(file_path: str, obj: object) -> None:
         logging.info("Exited the save_object method of Main Utils")
     except Exception as e:
         raise NetworkSecurityException(e, sys) from e
+    
+def load_object(file_path: str) -> object:
+    try:
+        logging.info("Entered the load_object method of Main Utils")
+        with open(file_path, 'rb') as file_obj:
+            obj = pickle.load(file_obj)
+        logging.info("Exited the load_object method of Main Utils")
+        return obj
+    except Exception as e:
+        raise NetworkSecurityException(e, sys) from e
