@@ -32,6 +32,14 @@ def save_numpy_array_data(file_path: str, array: np.array):
             np.save(file_obj, array)
     except Exception as e:
         raise NetworkSecurityException(e, sys) from e
+
+
+def load_numpy_array_data(file_path: str) -> np.ndarray:
+    try:
+        with open(file_path, 'rb') as file_obj:
+            return np.load(file_obj, allow_pickle=False)
+    except Exception as e:
+        raise NetworkSecurityException(e, sys) from e
     
 def save_object(file_path: str, obj: object) -> None:
     try:
