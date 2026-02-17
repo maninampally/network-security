@@ -8,4 +8,8 @@ certifi
 scikit-learn
 pymango[srv]
 mlflow
+dagshub
+fastapi
+uvicorn
+python-multipart
 #-e .

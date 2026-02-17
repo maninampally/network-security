@@ -5,6 +5,8 @@ import sys, os
 import numpy as np
 import dill
 import pickle
+from sklearn.metrics import f1_score
+from sklearn.model_selection import GridSearchCV
 
 def read_yaml_file(file_path:str)->dict:
     try:
@@ -58,5 +60,46 @@ def load_object(file_path: str) -> object:
             obj = pickle.load(file_obj)
         logging.info("Exited the load_object method of Main Utils")
         return obj
+    except Exception as e:
+        raise NetworkSecurityException(e, sys) from e
+
+
+def evaluate_models(
+    X_train: np.ndarray,
+    y_train: np.ndarray,
+    X_test: np.ndarray,
+    y_test: np.ndarray,
+    models: dict,
+    param: dict,
+    cv: int = 3,
+    n_jobs: int = -1,
+) -> dict:
+    try:
+        report: dict = {}
+
+        for model_name, model in models.items():
+            params = param.get(model_name, {}) if param is not None else {}
+
+            if params:
+                grid_search = GridSearchCV(
+                    estimator=model,
+                    param_grid=params,
+                    cv=cv,
+                    n_jobs=n_jobs,
+                    verbose=0,
+                )
+                grid_search.fit(X_train, y_train)
+                best_model = grid_search.best_estimator_
+            else:
+                best_model = model
+                best_model.fit(X_train, y_train)
+
+            y_pred = best_model.predict(X_test)
+            score = f1_score(y_test, y_pred)
+
+            models[model_name] = best_model
+            report[model_name] = score
+
+        return report
     except Exception as e:
         raise NetworkSecurityException(e, sys) from e
