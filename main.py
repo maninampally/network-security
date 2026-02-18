@@ -10,6 +10,7 @@ from networksecurity.components.data_validation import DataValidation
 from networksecurity.components.data_transformation import DataTransformation
 from networksecurity.exception.exception import NetworkSecurityException
 from networksecurity.logging.logger import logging
+<<<<<<< Updated upstream
 from networksecurity.entity.config_entity import (
     DataIngestionConfig,
     DataTransformationConfig,
@@ -18,12 +19,20 @@ from networksecurity.entity.config_entity import (
     TrainingPipelineConfig,
 )
 from networksecurity.components.model_trainer import ModelTrainer
+=======
+from networksecurity.entity.config_entity import DataIngestionConfig
+from networksecurity.entity.config_entity import DataIngestionConfig, TrainingPipelineConfig, DataValidationConfig
+from networksecurity.components.data_validation import DataValidation
+
+import sys
+>>>>>>> Stashed changes
 
 if __name__ == "__main__":
     try:
         trainingpipelineconfig = TrainingPipelineConfig()
         dataingestionconfig = DataIngestionConfig(trainingpipelineconfig)
         data_ingestion = DataIngestion(dataingestionconfig)
+<<<<<<< Updated upstream
         logging.info("Initiating data ingestion")
         dataingestionartifact = data_ingestion.initiate_data_ingestion()
         logging.info(f"Data ingestion completed and artifact : {dataingestionartifact}")
@@ -48,5 +57,17 @@ if __name__ == "__main__":
         logging.info(f"Model trainer completed and artifact: {model_trainer_artifact}")
         print(model_trainer_artifact)
 
+=======
+        logging.info("Initiate the data ingestion")
+        dataingestionartifact=data_ingestion.initiate_data_ingestion()
+        logging.info("Data Initiation Completed")
+        print(dataingestionartifact)
+        data_validation_config = DataValidationConfig(trainingpipelineconfig)
+        data_validation = DataValidation(dataingestionartifact,data_validation_config)
+        logging.info("Initiate the data Validation")
+        data_validation_artifact=data_validation.initiate_data_validation()
+        logging.info("data Validation Completed")
+        print(data_validation_artifact)              
+>>>>>>> Stashed changes
     except Exception as e:
         raise NetworkSecurityException(e,sys)

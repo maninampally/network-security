@@ -11,7 +11,11 @@ PIPELINE_NAME: str = "network_security_pipeline"
 ARTIFACT_DIR: str = "artifact"
 FILE_NAME: str = "phishingData.csv"
 
+<<<<<<< Updated upstream
 # Schema path used by DataValidation
+=======
+# Schema file path used by data validation
+>>>>>>> Stashed changes
 SCHEMA_FILE_PATH: str = os.path.join("data_schema", "schema.yaml")
 
 TRAIN_FILE_NAME: str = "train.csv"
@@ -31,6 +35,7 @@ DATA_INGESTION_FEATURE_STORE_DIR: str = "feature_store"
 DATA_INGESTION_INGESTED_DIR: str = "ingested"
 DATA_INGESTION_TRAIN_TEST_SPLIT_RATION: float = 0.2
 
+<<<<<<< Updated upstream
 """
 Data Validation related constant start with DATA_VALIDATION_VAR_NAME
 """
@@ -72,3 +77,13 @@ MODEL_TRAINER_EXPECTED_SCORE: float = 0.6
 MODEL_TRAINER_OVERFITTING_UNDERFITTING_THRESHOLD: float = 0.05
 
 TRAINING_BUCKET_NAME = "networksecurity"
+=======
+""""
+Data Validation related constant start with DATA_VALIDATION_VAR_NAME
+"""
+DATA_VALIDATION_DIR_NAME: str = "data_validation"
+DATA_VALIDATION_VALID_DIR: str = "validated"
+DATA_VALIDATION_INVALID_DIR: str = "invalid"
+DATA_VALIDATION_DRIFT_REPORT_DIR: str = "drift_report"
+DATA_VALIDATION_DRIFT_REPORT_FILE_NAME: str = "report.yaml"
+>>>>>>> Stashed changes

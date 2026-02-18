@@ -6,6 +6,7 @@ flask
 pymongo
 certifi
 scikit-learn
+<<<<<<< Updated upstream
 pymango[srv]
 mlflow
 dagshub
@@ -13,3 +14,8 @@ fastapi
 uvicorn
 python-multipart
 #-e .
+=======
+dill
+#-e .
+PyYAML
+>>>>>>> Stashed changes

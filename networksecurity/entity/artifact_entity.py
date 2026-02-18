@@ -14,6 +14,7 @@ class DataValidationArtifact:
     invalid_test_file_path: str
     drift_report_file_path: str
 
+<<<<<<< Updated upstream
 @dataclass
 class DataTransformationArtifact:
     transformed_train_file_path: str
@@ -32,3 +33,5 @@ class ModelTrainerArtifact:
     train_metric_artifcat: ClassificationMetricArtifact
     test_metric_artifcat: ClassificationMetricArtifact
     
+=======
+>>>>>>> Stashed changes
