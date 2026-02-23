@@ -50,16 +50,18 @@ jobs:
           AWS_REGION_SECRET: ${{ secrets.AWS_REGION }}
           AWS_ECR_LOGIN_URI: ${{ secrets.AWS_ECR_LOGIN_URI }}
         run: |
-          region="$AWS_REGION_VAR"
-          if [ -z "$region" ]; then region="$AWS_REGION_SECRET"; fi
-          region="$(echo "$region" | tr -d '\r' | xargs)"
+          # Prefer deriving region from ECR registry host (authoritative)
+          uri="$(echo "$AWS_ECR_LOGIN_URI" | tr -d '\r' | xargs)"
+          uri="${uri#http://}"
+          uri="${uri#https://}"
+          host="${uri%%/*}"
+          region_from_ecr="$(echo "$host" | sed -nE 's#^.+\\.dkr\\.ecr\\.([a-z0-9-]+)\\.amazonaws\\.com$#\\1#p')"
 
+          region="$(echo "$region_from_ecr" | tr -d '\r' | xargs)"
           if ! echo "$region" | grep -Eq '^[a-z]{2}-[a-z]+-[0-9]+$'; then
-            uri="$(echo "$AWS_ECR_LOGIN_URI" | tr -d '\r' | xargs)"
-            uri="${uri#http://}"
-            uri="${uri#https://}"
-            host="${uri%%/*}"
-            region="$(echo "$host" | sed -nE 's#^.+\\.dkr\\.ecr\\.([a-z0-9-]+)\\.amazonaws\\.com$#\\1#p')"
+            region="$AWS_REGION_VAR"
+            if [ -z "$region" ]; then region="$AWS_REGION_SECRET"; fi
+            region="$(echo "$region" | tr -d '\r' | xargs)"
           fi
 
           if ! echo "$region" | grep -Eq '^[a-z]{2}-[a-z]+-[0-9]+$'; then
@@ -111,12 +113,40 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Resolve AWS region
+        id: aws-region
+        shell: bash
+        env:
+          AWS_REGION_VAR: ${{ vars.AWS_REGION }}
+          AWS_REGION_SECRET: ${{ secrets.AWS_REGION }}
+          AWS_ECR_LOGIN_URI: ${{ secrets.AWS_ECR_LOGIN_URI }}
+        run: |
+          uri="$(echo "$AWS_ECR_LOGIN_URI" | tr -d '\r' | xargs)"
+          uri="${uri#http://}"
+          uri="${uri#https://}"
+          host="${uri%%/*}"
+          region_from_ecr="$(echo "$host" | sed -nE 's#^.+\\.dkr\\.ecr\\.([a-z0-9-]+)\\.amazonaws\\.com$#\\1#p')"
+
+          region="$(echo "$region_from_ecr" | tr -d '\r' | xargs)"
+          if ! echo "$region" | grep -Eq '^[a-z]{2}-[a-z]+-[0-9]+$'; then
+            region="$AWS_REGION_VAR"
+            if [ -z "$region" ]; then region="$AWS_REGION_SECRET"; fi
+            region="$(echo "$region" | tr -d '\r' | xargs)"
+          fi
+
+          if ! echo "$region" | grep -Eq '^[a-z]{2}-[a-z]+-[0-9]+$'; then
+            echo "Unable to determine AWS region. Ensure AWS_ECR_LOGIN_URI is like: <acct>.dkr.ecr.us-east-1.amazonaws.com"
+            exit 1
+          fi
+
+          echo "region=$region" >> "$GITHUB_OUTPUT"
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
+          aws-region: ${{ steps.aws-region.outputs.region }}
 
       - name: Login to Amazon ECR
         id: login-ecr
@@ -132,7 +162,7 @@ jobs:
 
       - name: Run Docker Image to serve users
         run: |
-          docker run -d -p 8080:8080 --ipc="host" --name=networksecurity -e 'AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}' -e 'AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}' -e 'AWS_REGION=${{ env.AWS_REGION }}'  ${{secrets.AWS_ECR_LOGIN_URI}}/${{ env.ECR_REPOSITORY_NAME }}:latest
+          docker run -d -p 8080:8080 --ipc="host" --name=networksecurity -e 'AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}' -e 'AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}' -e 'AWS_REGION=${{ steps.aws-region.outputs.region }}'  ${{secrets.AWS_ECR_LOGIN_URI}}/${{ env.ECR_REPOSITORY_NAME }}:latest
 
       - name: Clean previous images and containers
         run: |
