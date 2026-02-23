@@ -6,6 +6,7 @@ flask
 pymongo[srv]
 certifi
 scikit-learn
+scipy
 mlflow
 dagshub
 fastapi
