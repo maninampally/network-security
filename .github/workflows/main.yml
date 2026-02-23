@@ -14,6 +14,7 @@ permissions:
 env:
   AWS_REGION: ${{ vars.AWS_REGION || secrets.AWS_REGION }}
   ECR_REPOSITORY_NAME: ${{ secrets.ECR_REPOSITORY_NAME || secrets.AWS_ECR_REPOSITORY_NAME }}
+  AWS_STS_REGIONAL_ENDPOINTS: legacy
 
 jobs:
   integration:
@@ -77,6 +78,14 @@ jobs:
           fi
 
           echo "region=$region" >> "$GITHUB_OUTPUT"
+
+      - name: DNS probe (STS)
+        shell: bash
+        run: |
+          echo "Resolving sts.amazonaws.com..."
+          getent hosts sts.amazonaws.com || true
+          echo "Resolving sts.${{ steps.aws-region.outputs.region }}.amazonaws.com..."
+          getent hosts "sts.${{ steps.aws-region.outputs.region }}.amazonaws.com" || true
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
