@@ -14,7 +14,6 @@ class DataValidationArtifact:
     invalid_test_file_path: str
     drift_report_file_path: str
 
-<<<<<<< Updated upstream
 @dataclass
 class DataTransformationArtifact:
     transformed_train_file_path: str
@@ -27,11 +26,9 @@ class ClassificationMetricArtifact:
     accuracy_score: float
     precision_score: float
     recall_score: float
+
 @dataclass
 class ModelTrainerArtifact:
     trained_model_file_path: str
-    train_metric_artifcat: ClassificationMetricArtifact
-    test_metric_artifcat: ClassificationMetricArtifact
-    
-=======
->>>>>>> Stashed changes
+    train_metric_artifact: ClassificationMetricArtifact
+    test_metric_artifact: ClassificationMetricArtifact

@@ -136,7 +136,9 @@ class ModelTrainer:
 
         self.track_mlflow(best_model_name, best_model, classification_test_metric, run_name=f"{best_model_name}-test")
 
-        preprocessor = load_object(file_path=self.data_transformation_artifact.transformed_object_file_path)
+        preprocessor = load_object(
+            file_path=self.data_transformation_artifact.preprocessed_object_file_path
+        )
             
         model_dir_path = os.path.dirname(self.model_trainer_config.trained_model_file_path)
         os.makedirs(model_dir_path,exist_ok=True)
@@ -148,10 +150,11 @@ class ModelTrainer:
         
 
         ## Model Trainer Artifact
-        model_trainer_artifact=ModelTrainerArtifact(trained_model_file_path=self.model_trainer_config.trained_model_file_path,
-                             train_metric_artifact=classification_train_metric,
-                             test_metric_artifact=classification_test_metric
-                             )
+        model_trainer_artifact = ModelTrainerArtifact(
+            trained_model_file_path=self.model_trainer_config.trained_model_file_path,
+            train_metric_artifact=classification_train_metric,
+            test_metric_artifact=classification_test_metric,
+        )
         logging.info(f"Model trainer artifact: {model_trainer_artifact}")
         return model_trainer_artifact
 

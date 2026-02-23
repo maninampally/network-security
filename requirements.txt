@@ -1,21 +1,17 @@
-python-dotenv
+﻿python-dotenv
 pandas
 numpy
 requests
 flask
-pymongo
+pymongo[srv]
 certifi
 scikit-learn
-<<<<<<< Updated upstream
-pymango[srv]
 mlflow
 dagshub
 fastapi
 uvicorn
 python-multipart
-#-e .
-=======
 dill
-#-e .
 PyYAML
->>>>>>> Stashed changes
+
+# -e .

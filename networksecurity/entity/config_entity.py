@@ -2,16 +2,15 @@ from datetime import datetime
 import os
 from networksecurity.constants import training_pipeline
 
-print(training_pipeline.PIPELINE_NAME)
-print(training_pipeline.ARTIFACT_DIR)
-
 class TrainingPipelineConfig:
     def __init__(self, timestamp =datetime.now()):
         timestamp = timestamp.strftime("%m_%d_%Y_%H_%M_%S")
         self.pipeline_name = training_pipeline.PIPELINE_NAME
         self.artifact_name = training_pipeline.ARTIFACT_DIR
         self.artifact_dir = os.path.join(training_pipeline.ARTIFACT_DIR, timestamp)
+        self.timestamp: str = timestamp
         self.timestsmp: str = timestamp
+        self.saved_model_dir: str = os.path.join(training_pipeline.SAVED_MODEL_DIR, timestamp)
 
 class DataIngestionConfig:
     def __init__(self, training_pipeline_config: TrainingPipelineConfig):
@@ -28,14 +27,9 @@ class DataIngestionConfig:
             self.data_ingestion_dir, training_pipeline.DATA_INGESTION_INGESTED_DIR, training_pipeline.TEST_FILE_NAME
         )
         self.train_test_split_ratio:float = training_pipeline.DATA_INGESTION_TRAIN_TEST_SPLIT_RATION
-<<<<<<< Updated upstream
-        self.test_train_split_ratio:float = self.train_test_split_ratio
-        self.collection_name:str = training_pipeline.DATA_INGESTION_COLLECTION_NAME
-        self.database_name:str = training_pipeline.DATA_INGESTION_DATABASE_NAME
-=======
         self.collection_name: str = training_pipeline.DATA_INGESTION_COLLECTION_NAME
         self.database_name: str = training_pipeline.DATA_INGESTION_DATABASE_NAME
->>>>>>> Stashed changes
+        self.test_train_split_ratio: float = self.train_test_split_ratio
 
 class DataValidationConfig:
     def __init__(self,training_pipeline_config:TrainingPipelineConfig):
@@ -62,10 +56,7 @@ class DataTransformationConfig:
             training_pipeline.TEST_FILE_NAME.replace("csv", "npy"), )
         self.transformed_object_file_path: str = os.path.join( self.data_transformation_dir, training_pipeline.DATA_TRANSFORMATION_TRANSFORMED_OBJECT_DIR,
             training_pipeline.PREPROCESSING_OBJECT_FILE_NAME,)
-<<<<<<< Updated upstream
         self.transformer_object_file_path: str = self.transformed_object_file_path
-=======
->>>>>>> Stashed changes
         
 class ModelTrainerConfig:
     def __init__(self,training_pipeline_config:TrainingPipelineConfig):
@@ -77,8 +68,4 @@ class ModelTrainerConfig:
             training_pipeline.MODEL_FILE_NAME
         )
         self.expected_accuracy: float = training_pipeline.MODEL_TRAINER_EXPECTED_SCORE
-<<<<<<< Updated upstream
         self.overfitting_underfitting_threshold = training_pipeline.MODEL_TRAINER_OVERFITTING_UNDERFITTING_THRESHOLD
-=======
-        self.overfitting_underfitting_threshold = training_pipeline.MODEL_TRAINER_OVER_FIITING_UNDER_FITTING_THRESHOLD
->>>>>>> Stashed changes
