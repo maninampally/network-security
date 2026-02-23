@@ -65,26 +65,33 @@ async def train():
         raise NetworkSecurityException(e,sys)
 
 @app.get("/predict")
-async def predict(file: UploadFile = File(...)):
+async def predict(request: Request, file: UploadFile = File(...)):
     try:
         df = pd.read_csv(file.file)
         preprocessor = load_object("final_model/preprocessor.pkl")
         model = load_object("final_model/model.pkl")
-        network_model = NetworkModel(preprocessor=preprocessor, model=final_model)
+        network_model = NetworkModel(preprocessor=preprocessor, model=model)
         print(df.iloc[0])
         y_pred = network_model.predict(df)
         print(y_pred)
         df['prediction'] = y_pred
-        print(df['prediction_column'])
+        print(df['prediction'])
 
         # return df.to_json()
         df.to_csv("prediction_output.csv", index=False)
-        table_html = df.to_html(classes="table table-striped")
-        #print(table_html)
-        return templates.TemplateResponse("prediction.html", {"request": request, "table_html": table_html})
+
+        template_path = os.path.join("templates", "prediction.html")
+        if os.path.exists(template_path):
+            table_html = df.to_html(classes="table table-striped")
+            return templates.TemplateResponse(
+                "prediction.html", {"request": request, "table_html": table_html}
+            )
+
+        return Response(content=df.to_json(orient="records"), media_type="application/json")
     except Exception as e:
         raise NetworkSecurityException(e,sys)
 
 if __name__ == "__main__":
-    app_run(app, host="localhost", port=8000)
+    port = int(os.getenv("PORT", "8080"))
+    app_run(app, host="0.0.0.0", port=port)
 
