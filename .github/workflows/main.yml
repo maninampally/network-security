@@ -13,7 +13,7 @@ permissions:
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION || secrets.AWS_REGION }}
-  ECR_REPOSITORY_NAME: ${{ secrets.ECR_REPOSITORY_NAME || secrets.AWS_ECR_REPOSITORY_NAME }}
+  ECR_REPOSITORY_NAME: ${{ secrets.AWS_ECR_REPOSITORY_NAME || secrets.ECR_REPOSITORY_NAME }}
   AWS_STS_REGIONAL_ENDPOINTS: legacy
 
 jobs:
@@ -113,7 +113,7 @@ jobs:
           # be deployed to ECS.
           docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
           docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          echo "::set-output name=image::$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
 
   Continuous-Deployment:
     needs: build-and-push-ecr-image
@@ -122,14 +122,37 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Resolve AWS region
-        id: aws-region
+      - name: Runner diagnostics
+        shell: bash
+        if: runner.os != 'Windows'
+        run: |
+          set -e
+          echo "runner.os=$RUNNER_OS"
+          echo "whoami=$(whoami)"
+          command -v docker || true
+          docker --version || true
+          docker info >/dev/null 2>&1 && echo "docker_info=ok" || echo "docker_info=failed"
+
+      - name: Runner diagnostics (Windows)
+        shell: powershell
+        if: runner.os == 'Windows'
+        run: |
+          Write-Host "runner.os=$env:RUNNER_OS"
+          Write-Host "whoami=$env:USERNAME"
+          $docker = Get-Command docker -ErrorAction SilentlyContinue
+          if (-not $docker) { throw "Docker CLI not found on PATH on this runner." }
+          docker --version
+          try { docker info | Out-Host } catch { Write-Host "docker info failed: $($_.Exception.Message)"; throw }
+
+      - name: Resolve AWS region (Linux/macOS)
+        if: runner.os != 'Windows'
         shell: bash
         env:
           AWS_REGION_VAR: ${{ vars.AWS_REGION }}
           AWS_REGION_SECRET: ${{ secrets.AWS_REGION }}
           AWS_ECR_LOGIN_URI: ${{ secrets.AWS_ECR_LOGIN_URI }}
         run: |
+          set -e
           uri="$(echo "$AWS_ECR_LOGIN_URI" | tr -d '\r' | xargs)"
           uri="${uri#http://}"
           uri="${uri#https://}"
@@ -148,14 +171,43 @@ jobs:
             exit 1
           fi
 
-          echo "region=$region" >> "$GITHUB_OUTPUT"
+          echo "AWS_REGION_RESOLVED=$region" >> "$GITHUB_ENV"
+
+      - name: Resolve AWS region (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          AWS_REGION_VAR: ${{ vars.AWS_REGION }}
+          AWS_REGION_SECRET: ${{ secrets.AWS_REGION }}
+          AWS_ECR_LOGIN_URI: ${{ secrets.AWS_ECR_LOGIN_URI }}
+        run: |
+          $uri = ($env:AWS_ECR_LOGIN_URI | ForEach-Object { $_.Trim() })
+          $uri = $uri -replace '^https?://',''
+          $host = ($uri -split '/')[0]
+
+          $region = $null
+          if ($host -match '\\.dkr\\.ecr\\.([a-z0-9-]+)\\.amazonaws\\.com$') {
+            $region = $Matches[1]
+          }
+
+          if (-not $region -or $region -notmatch '^[a-z]{2}-[a-z]+-[0-9]+$') {
+            $region = $env:AWS_REGION_VAR
+            if (-not $region) { $region = $env:AWS_REGION_SECRET }
+            if ($region) { $region = $region.Trim() }
+          }
+
+          if (-not $region -or $region -notmatch '^[a-z]{2}-[a-z]+-[0-9]+$') {
+            throw "Unable to determine AWS region. Ensure AWS_ECR_LOGIN_URI is like: <acct>.dkr.ecr.us-east-1.amazonaws.com"
+          }
+
+          "AWS_REGION_RESOLVED=$region" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ steps.aws-region.outputs.region }}
+          aws-region: ${{ env.AWS_REGION_RESOLVED }}
 
       - name: Login to Amazon ECR
         id: login-ecr
@@ -163,7 +215,23 @@ jobs:
 
       - name: Pull latest images
         run: |
-          docker pull ${{secrets.AWS_ECR_LOGIN_URI}}/${{ env.ECR_REPOSITORY_NAME }}:latest
+          docker pull ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_NAME }}:latest
+
+      - name: Stop and remove existing container (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          docker rm -f networksecurity 2>/dev/null || true
+
+      - name: Stop and remove existing container (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          docker rm -f networksecurity 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "No existing container to remove (or already stopped)."
+          }
+          exit 0
 
       #- name: Stop and remove  container if running
       # run: |
@@ -171,8 +239,20 @@ jobs:
 
       - name: Run Docker Image to serve users
         run: |
-          docker run -d -p 8080:8080 --ipc="host" --name=networksecurity -e 'AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}' -e 'AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}' -e 'AWS_REGION=${{ steps.aws-region.outputs.region }}'  ${{secrets.AWS_ECR_LOGIN_URI}}/${{ env.ECR_REPOSITORY_NAME }}:latest
+          docker run -d -p 8080:8080 --ipc="host" --name=networksecurity -e 'AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}' -e 'AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}' -e 'AWS_REGION=${{ env.AWS_REGION_RESOLVED }}'  ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_NAME }}:latest
 
-      - name: Clean previous images and containers
+      - name: Clean previous images and containers (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          docker system prune -f || true
+
+      - name: Clean previous images and containers (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
         run: |
           docker system prune -f
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "docker system prune failed (non-fatal). exitcode=$LASTEXITCODE"
+          }
+          exit 0
