@@ -42,12 +42,36 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y jq unzip
 
+      - name: Resolve AWS region
+        id: aws-region
+        shell: bash
+        env:
+          AWS_REGION_VAR: ${{ vars.AWS_REGION }}
+          AWS_REGION_SECRET: ${{ secrets.AWS_REGION }}
+          AWS_ECR_LOGIN_URI: ${{ secrets.AWS_ECR_LOGIN_URI }}
+        run: |
+          region="$AWS_REGION_VAR"
+          if [ -z "$region" ]; then region="$AWS_REGION_SECRET"; fi
+          region="$(echo "$region" | tr -d '\r' | xargs)"
+
+          if ! echo "$region" | grep -Eq '^[a-z]{2}-[a-z]+-[0-9]+$'; then
+            uri="$(echo "$AWS_ECR_LOGIN_URI" | tr -d '\r' | xargs)"
+            region="$(echo "$uri" | sed -nE 's#^.+\\.dkr\\.ecr\\.([a-z0-9-]+)\\.amazonaws\\.com$#\\1#p')"
+          fi
+
+          if ! echo "$region" | grep -Eq '^[a-z]{2}-[a-z]+-[0-9]+$'; then
+            echo "Unable to determine AWS region. Set repo variable AWS_REGION to e.g. ap-south-1."
+            exit 1
+          fi
+
+          echo "region=$region" >> "$GITHUB_OUTPUT"
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
+          aws-region: ${{ steps.aws-region.outputs.region }}
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
