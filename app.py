@@ -64,7 +64,7 @@ async def train():
     except Exception as e:
         raise NetworkSecurityException(e,sys)
 
-@app.get("/predict")
+@app.post("/predict")
 async def predict(request: Request, file: UploadFile = File(...)):
     try:
         df = pd.read_csv(file.file)
