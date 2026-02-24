@@ -1,7 +1,6 @@
-﻿.env
+.env
 .venv/
-__pycache__
+__pycache__/
 logs/
 artifact/
 saved_models/
-final_model/
