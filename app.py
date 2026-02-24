@@ -22,6 +22,8 @@ from uvicorn import run as app_run
 from fastapi.responses import Response
 from starlette.responses import RedirectResponse
 import pandas as pd
+import re
+import traceback
 
 from networksecurity.utils.main_utils.utils import save_numpy_array_data,save_object,load_object
 
@@ -38,6 +40,28 @@ else:
     collection = database[DATA_INGESTION_COLLECTION_NAME]
 
 app = FastAPI()
+
+
+def _safe_error_message(exc: Exception) -> str:
+    msg = str(exc)
+    # redact connection strings/secrets if they appear in exception text
+    msg = re.sub(r"mongodb(\+srv)?:\/\/[^\s]+", "mongodb://***", msg)
+    msg = re.sub(r"AKIA[0-9A-Z]{16}", "AKIA****************", msg)
+    return msg
+
+
+@app.exception_handler(NetworkSecurityException)
+async def network_security_exception_handler(request: Request, exc: NetworkSecurityException):
+    logging.error("NetworkSecurityException: %s", exc)
+    logging.error(traceback.format_exc())
+    return Response(content=_safe_error_message(exc), status_code=500, media_type="text/plain")
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logging.error("Unhandled exception: %s", exc)
+    logging.error(traceback.format_exc())
+    return Response(content=_safe_error_message(exc), status_code=500, media_type="text/plain")
 origins = ["*"]
 app.add_middleware(
     CORSMiddleware,
@@ -58,6 +82,12 @@ async def index():
 @app.get("/train")
 async def train():
     try:
+        if not mongodb_url:
+            return Response(
+                content="MongoDB URL is missing. Set MONGO_DB_URL (or MONGODB_KEY) in the container environment.",
+                status_code=400,
+                media_type="text/plain",
+            )
         training_pipeline = TrainingPipeline()
         training_pipeline.run_pipeline()
         return Response(content="Training successful", media_type="text/plain")
@@ -69,6 +99,13 @@ async def predict(request: Request, file: UploadFile = File(...)):
     try:
         df = pd.read_csv(file.file)
 
+        if df.empty:
+            return Response(
+                content='{"rows": 0, "message": "Uploaded CSV has no rows."}',
+                status_code=400,
+                media_type="application/json",
+            )
+
         # If the uploaded file contains the target/label column, drop it for inference.
         for target_col in ["Result", "result", "label", "Label", "class", "Class", "target", "Target"]:
             if target_col in df.columns:
@@ -78,23 +115,35 @@ async def predict(request: Request, file: UploadFile = File(...)):
         preprocessor = load_object("final_model/preprocessor.pkl")
         model = load_object("final_model/model.pkl")
         network_model = NetworkModel(preprocessor=preprocessor, model=model)
-        print(df.iloc[0])
         y_pred = network_model.predict(df)
-        print(y_pred)
         df['prediction'] = y_pred
-        print(df['prediction'])
 
-        # return df.to_json()
-        df.to_csv("prediction_output.csv", index=False)
+        output_file = "prediction_output.csv"
+        df.to_csv(output_file, index=False)
 
         template_path = os.path.join("templates", "prediction.html")
-        if os.path.exists(template_path):
-            table_html = df.to_html(classes="table table-striped")
+        accept = (request.headers.get("accept") or "").lower()
+        wants_html = ("text/html" in accept) and ("application/json" not in accept)
+        if wants_html and os.path.exists(template_path):
+            # Avoid rendering extremely large tables in the browser.
+            table_html = df.head(50).to_html(classes="table table-striped")
             return templates.TemplateResponse(
                 "prediction.html", {"request": request, "table_html": table_html}
             )
 
-        return Response(content=df.to_json(orient="records"), media_type="application/json")
+        # Swagger UI can become unresponsive if we return the full dataframe as JSON.
+        # Return a lightweight summary + where the full CSV was saved.
+        preview_size = min(25, len(df))
+        preview_predictions = df[["prediction"]].head(preview_size).reset_index().to_dict(orient="records")
+
+        payload = {
+            "rows": int(len(df)),
+            "output_file": output_file,
+            "output_file_abs": os.path.abspath(output_file),
+            "preview": preview_predictions,
+            "preview_rows": int(preview_size),
+        }
+        return payload
     except Exception as e:
         raise NetworkSecurityException(e,sys)
 

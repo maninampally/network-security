@@ -1,0 +1,27 @@
+.git
+.github
+
+# Local env/secrets
+.env
+.env.*
+!.env.example
+
+# Virtualenv / caches
+.venv
+__pycache__
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Local outputs / artifacts
+artifact
+logs
+prediction_output.csv
+
+# Not needed in container image
+notebooks
+Network_Data
+valid_data
+saved_models
+final_models

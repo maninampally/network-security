@@ -1,15 +1,27 @@
+import os
 
+import certifi
+from dotenv import load_dotenv
 from pymongo.mongo_client import MongoClient
-from pymongo.server_api import ServerApi
 
-uri = "mongodb+srv://awsnaresh9908_db_user:Bhoopal123@cluster0.gq31bgd.mongodb.net/?appName=Cluster0"
 
-# Create a new client and connect to the server
-client = MongoClient(uri)
+def main() -> None:
+    """Simple connectivity check.
 
-# Send a ping to confirm a successful connection
-try:
-    client.admin.command('ping')
-    print("Pinged your deployment. You successfully connected to MongoDB!")
-except Exception as e:
-    print(e)
+    Set `MONGO_DB_URL` (or `MONGODB_KEY`) via environment variables or a local `.env`.
+    Do NOT hardcode credentials in source code.
+    """
+
+    load_dotenv()
+    mongo_url = os.getenv("MONGO_DB_URL") or os.getenv("MONGODB_KEY")
+    if not mongo_url:
+        raise SystemExit("Missing MONGO_DB_URL (or MONGODB_KEY).")
+
+    ca = certifi.where()
+    client = MongoClient(mongo_url, tlsCAFile=ca)
+    client.admin.command("ping")
+    print("MongoDB ping ok")
+
+
+if __name__ == "__main__":
+    main()
