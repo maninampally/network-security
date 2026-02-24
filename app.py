@@ -68,6 +68,13 @@ async def train():
 async def predict(request: Request, file: UploadFile = File(...)):
     try:
         df = pd.read_csv(file.file)
+
+        # If the uploaded file contains the target/label column, drop it for inference.
+        for target_col in ["Result", "result", "label", "Label", "class", "Class", "target", "Target"]:
+            if target_col in df.columns:
+                df = df.drop(columns=[target_col])
+                break
+
         preprocessor = load_object("final_model/preprocessor.pkl")
         model = load_object("final_model/model.pkl")
         network_model = NetworkModel(preprocessor=preprocessor, model=model)
