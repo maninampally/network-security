@@ -19,7 +19,7 @@ setup(
     name='NetworkSecrityProject',
     version='0.1.0',
     author='Manikanth',
-    author_email= 'manikanthnampally94@gmail.com',
+    author_email= '131242678+maninampally@users.noreply.github.com',
     packages=find_packages(),
     install_requires=get_requirements()
 )
